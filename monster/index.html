@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카드 몬스터 배틀</title>
+<meta name="claude:search" content="내 몬스터를 손가락이나 화살표로 움직이며 몰려오는 적 몬스터를 자동으로 쏘고, 떨어지는 코인을 주워 상점에서 새 몬스터를 사는 어린이용 슈팅 액션 게임. 속성별 필살기, 보스 몬스터, 난이도 선택이 있다. 슈팅 게임, 몬스터 수집 게임.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 신나는 어린이 액션 게임
+   IDEA: 오락실 슈팅 게임기
+   PICTURE: 밤하늘 전장, 아래에서 쏘는 내 몬스터
+   COLOUR and TYPE: 남보라 밤하늘, 금화 노랑, 속성 고유색, Jua
+   LAYOUT: 코인 바 → 탭(게임/상점/내 몬스터) → 화면 */
+:root{color-scheme:light dark;--bg:light-dark(#fff8e7,#14122b);--ink:light-dark(#1d1a33,#f4f0ff);--panel:light-dark(#fff,#211e40);--line:light-dark(#e9dfc6,#38335f);--acc:#ff4d6d;--gold:#ffbe0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",sans-serif;overflow-x:clip}
+h1,h2,.nm,.btn,.tab,.coin{font-family:Jua,sans-serif;font-weight:400}
+.wrap{max-width:1100px;margin:auto;padding:14px max(4vw,12px) 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0}
+.coin{font-size:24px;background:var(--gold);color:#3a2a00;border-radius:999px;padding:6px 18px;box-shadow:0 4px 0 #c98f00;white-space:nowrap}
+.tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.tab{flex:1 1 100px;font-size:19px;min-height:50px;border-radius:16px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true]{background:#5b3fd1;border-color:#5b3fd1;color:#fff}
+.btn{font-size:19px;border:0;border-radius:14px;padding:10px 18px;min-height:48px;background:var(--acc);color:#fff;cursor:pointer;box-shadow:0 4px 0 #b8243f}
+.btn.alt{background:#5b3fd1;box-shadow:0 4px 0 #36238a}
+.btn.gold{background:var(--gold);color:#3a2a00;box-shadow:0 4px 0 #c98f00}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.msg{min-height:26px;font-size:17px;margin:2px 0 10px}
+</style>
+<div class="wrap">
+ <div class="bar"><h1>카드 몬스터 배틀 ⚔️</h1><div class="coin" id="coin">🪙 0</div></div>
+ <div class="tabs" role="tablist">
+  <button class="tab" role="tab" data-t="game">🎮 게임</button>
+  <button class="tab" role="tab" data-t="shop">🏪 상점</button>
+  <button class="tab" role="tab" data-t="mine">🎒 내 몬스터</button>
+ </div>
+ <p class="msg" id="msg"></p>
+
+<style>
+.stage{position:relative;max-width:560px;margin:auto}
+canvas{display:block;width:100%;height:min(68vh,620px);border-radius:20px;background:#120d33;touch-action:none;cursor:crosshair}
+.ctrl{display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+#sp{flex:1 1 200px;font-size:21px}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,8,30,.78);border-radius:20px;color:#fff;text-align:center;padding:16px}
+.ov h2{font-size:32px;margin:0 0 6px}
+.ov p{margin:4px 0}
+.ov .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.ov select{font:17px "Gowun Dodum";padding:8px 10px;border-radius:12px;min-height:44px}
+.me{display:flex;align-items:center;gap:10px;justify-content:center;font-family:Jua;font-size:22px}
+.me b{font-size:48px;font-weight:400}
+.help{font-size:14px;opacity:.85}
+</style>
+ <div id="gameV" hidden>
+  <div class="stage">
+   <canvas id="cv" aria-label="게임 화면"></canvas>
+   <div class="ov" id="ov"></div>
+  </div>
+  <div class="ctrl"><button class="btn alt" id="sp" disabled>✨ 필살기</button><button class="btn gold" id="pause">⏸️ 멈춤</button></div>
+ </div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.card{border-radius:18px;padding:10px;background:linear-gradient(160deg,var(--c),var(--c2));color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px}
+.card .no{font-size:13px;display:flex;justify-content:space-between}
+.art{background:rgba(255,255,255,.22);border-radius:12px;aspect-ratio:4/3;display:grid;place-items:center;font-size:52px;position:relative}
+.art .el{position:absolute;right:6px;top:4px;font-size:22px}
+.nm{font-size:19px;line-height:1.15}
+.st{display:flex;gap:6px;font-size:14px;flex-wrap:wrap}
+.st span{background:rgba(0,0,0,.22);border-radius:8px;padding:2px 7px;white-space:nowrap}
+.sk{font-size:13px;background:rgba(255,255,255,.18);border-radius:8px;padding:4px 7px}
+.r-전설{box-shadow:0 0 0 3px #ffd60a,0 4px 0 rgba(0,0,0,.18)}
+.r-희귀{box-shadow:0 0 0 3px #c0c8d8,0 4px 0 rgba(0,0,0,.18)}
+.card .btn{font-size:17px;min-height:44px;padding:6px 10px}
+.sel{outline:4px solid #fff;outline-offset:-4px}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.head h2{margin:0;font-size:26px}
+</style>
+ <div id="listV"></div>
+</div>
+
+<script>
+{
+const EL=[
+ {k:'불',s:'화르륵',e:'🔥',c:'#ff5a36',c2:'#c81d25',sk:'화염 폭발: 화면의 적 모두에게 큰 데미지'},
+ {k:'물',s:'첨벙',e:'💧',c:'#2a9df4',c2:'#1450a3',sk:'해일: 적을 모두 위로 밀어내기 + 데미지'},
+ {k:'번개',s:'찌릿',e:'⚡',c:'#f5b700',c2:'#d17a00',sk:'벼락: 적 6마리에 번개 쾅'},
+ {k:'얼음',s:'꽁꽁',e:'❄️',c:'#5ac8e8',c2:'#2c7da0',sk:'얼음 세상: 적 모두 4초 얼리기'},
+ {k:'바람',s:'휘잉',e:'🌪️',c:'#3ddc97',c2:'#178a5f',sk:'회오리: 적 밀어내기 + 5초 3방향 발사'},
+ {k:'땅',s:'쿵쿵',e:'🪨',c:'#b07d4f',c2:'#6b4423',sk:'바위 갑옷: 6초 무적'},
+ {k:'빛',s:'반짝',e:'✨',c:'#ff9ecf',c2:'#d94f9b',sk:'치유의 빛: 체력 절반 회복'},
+ {k:'어둠',s:'깜깜',e:'🌑',c:'#6c4ab6',c2:'#2e1a5e',sk:'그림자: 5초 투명 + 코인 자석'},
+ {k:'풀',s:'쑥쑥',e:'🌿',c:'#7cc142',c2:'#3d7a1c',sk:'덩굴 총: 7초 3방향 발사'},
+ {k:'독',s:'부글',e:'☠️',c:'#a64ac9',c2:'#5b1f7a',sk:'독안개: 적 모두 5초 독'}
+];
+const TY=[['마법사','🧙'],['로봇','🤖'],['냥이','🐱'],['유령','👻'],['용','🐉'],['기사','🛡️'],['공룡','🦖'],['상어','🦈'],['독수리','🦅'],['거북','🐢'],['곰','🐻'],['토끼','🐰'],['늑대','🐺'],['해적','🏴‍☠️'],['외계인','👽'],['버섯','🍄'],['펭귄','🐧'],['문어','🐙'],['원숭이','🐵'],['슬라임','🫧']];
+const FIRST={'불-마법사':['화르륵',7,3],'땅-로봇':['철컹이',5,7],'번개-냥이':['찌릿냥',6,4],'어둠-유령':['스르륵',4,5]};
+let seed=2026;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const C=[];let n=0;
+for(const t of TY)for(const e of EL){n++;const f=FIRST[e.k+'-'+t[0]];
+ const atk=f?f[1]:1+Math.floor(rnd()*10),def=f?f[2]:1+Math.floor(rnd()*10),sum=atk+def;
+ const rare=f?'처음 카드':sum>=16?'전설':sum>=13?'희귀':'일반';
+ C.push({no:n,name:f?f[0]:e.s+t[0],icon:t[1],el:e,atk,def,sum,rare,price:{'전설':60,'희귀':35,'처음 카드':20,'일반':15}[rare]});}
+const STARTERS=C.filter(c=>c.rare==='처음 카드');
+
+let S={coin:0,own:[],sel:0,shop:[],best:0,diff:'보통'};
+try{const v=JSON.parse(localStorage.getItem('jaehu-battle2')||'null');if(v&&Array.isArray(v.own))S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem('jaehu-battle2',JSON.stringify(S))}catch(e){}};
+const R=a=>a[Math.floor(Math.random()*a.length)];
+const newShop=()=>{const s=new Set();while(s.size<6)s.add(R(C).no);S.shop=[...s]};
+if(!S.shop.length)newShop();
+const $=id=>document.getElementById(id);
+const coinEl=$('coin'),msg=$('msg'),listV=$('listV'),gameV=$('gameV'),ov=$('ov'),spB=$('sp');
+const say=t=>{msg.textContent=t};
+const showCoin=()=>{coinEl.textContent='🪙 '+S.coin};
+const st=c=>`--c:${c.el.c};--c2:${c.el.c2}`;
+const hpOf=c=>20+c.def*3;
+const card=(c,foot='',cls='')=>`<div class="card r-${c.rare} ${cls}" style="${st(c)}">
+ <div class="no"><span>#${String(c.no).padStart(3,'0')}</span><span>${c.rare}</span></div>
+ <div class="art">${c.icon}<span class="el">${c.el.e}</span></div>
+ <div class="nm">${c.name}</div>
+ <div class="st"><span>공격 ${c.atk}</span><span>방어 ${c.def}</span><span>체력 ${hpOf(c)}</span></div>
+ <div class="sk">✨ ${c.el.sk}</div>${foot}</div>`;
+
+/* ---------- 화면 전환 ---------- */
+let tab='game';
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;if(G&&G.run)pauseGame();tab=b.dataset.t;say('');draw()});
+function draw(){
+ for(const t of document.querySelectorAll('.tab'))t.setAttribute('aria-selected',t.dataset.t===tab);
+ showCoin();gameV.hidden=tab!=='game';
+ if(tab==='game'){listV.innerHTML='';if(!G||!G.run)menu();sizeCv();render();return}
+ if(tab==='shop')listV.innerHTML=`<div class="head"><h2>🏪 몬스터 상점</h2><button class="btn gold" data-a="reroll" ${S.coin<3?'disabled':''}>🔄 새 몬스터 (🪙3)</button></div>
+  <div class="grid">${S.shop.map(no=>{const c=C[no-1],has=S.own.includes(no);return card(c,`<button class="btn" data-a="buy" data-n="${no}" ${has||S.coin<c.price?'disabled':''}>${has?'이미 있어요':'사기 🪙'+c.price}</button>`)}).join('')}</div>`;
+ if(tab==='mine')listV.innerHTML=S.own.length?`<div class="head"><h2>🎒 내 몬스터 ${S.own.length}마리</h2><span>최고 기록: ${S.best}웨이브 🏆</span></div>
+  <div class="grid">${S.own.map(n=>C[n-1]).sort((a,b)=>b.sum-a.sum).map(c=>card(c,c.no===S.sel?'<button class="btn gold" disabled>⭐ 출전 중</button>':`<button class="btn alt" data-a="sel" data-n="${c.no}">출전시키기</button>`,c.no===S.sel?'sel':'')).join('')}</div>`:'<p>아직 몬스터가 없어요. 게임 탭에서 첫 몬스터를 골라요!</p>';
+}
+listV.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,no=+b.dataset.n;
+ if(a==='buy'){const c=C[no-1];if(S.coin<c.price)return;S.coin-=c.price;S.own.push(no);S.sel=no;save();say(`${c.name} 획득! 바로 출전시켰어요 🎉`);draw()}
+ if(a==='reroll'){S.coin-=3;newShop();save();say('새 몬스터들이 왔어요!');draw()}
+ if(a==='sel'){S.sel=no;save();say(`${C[no-1].name} 출전! 🎮`);draw()}
+});
+
+/* ---------- 메뉴 ---------- */
+function menu(){
+ ov.hidden=false;
+ if(!S.own.length){ov.innerHTML=`<div><h2>첫 몬스터를 골라! 🎁</h2><p>공짜로 한 마리 줄게</p><div class="row">${STARTERS.map(c=>`<button class="btn alt" data-s="${c.no}">${c.icon}${c.el.e} ${c.name}</button>`).join('')}</div></div>`;return}
+ const c=C[S.sel-1]||C[S.own[0]-1];S.sel=c.no;
+ ov.innerHTML=`<div><div class="me"><b>${c.icon}</b>${c.el.e} ${c.name}</div>
+ <p class="help">공격 ${c.atk} · 방어 ${c.def} · ✨ ${c.el.sk}</p>
+ <div class="row"><label>난이도 <select id="diff">${['쉬움','보통','어려움'].map(d=>`<option ${d===S.diff?'selected':''}>${d}</option>`).join('')}</select></label></div>
+ <div class="row"><button class="btn" id="go">▶ 시작!</button></div>
+ <p class="help">👆 화면을 누르고 움직이면 몬스터가 따라와요 (키보드: ← → ↑ ↓, 스페이스 = 필살기)<br>🪙 떨어지는 코인을 주워요! 적이 아래로 빠지면 체력이 줄어요</p></div>`;
+}
+ov.addEventListener('click',e=>{
+ const s=e.target.closest('[data-s]');if(s){S.own.push(+s.dataset.s);S.sel=+s.dataset.s;save();say('좋은 선택! 이제 시작해 보자 🔥');menu();return}
+ if(e.target.id==='go'){const d=$('diff');if(d&&DIFF[d.value])S.diff=d.value;save();startGame()}
+ if(e.target.id==='again')startGame();
+ if(e.target.id==='toShop'){tab='shop';draw()}
+ if(e.target.id==='resume')resumeGame();
+});
+
+/* ---------- 게임 ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let W=400,H=600,DPR=1;
+function sizeCv(){DPR=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth||400;H=cv.clientHeight||600;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+const cvRO=new ResizeObserver(()=>{sizeCv();render()});cvRO.observe(cv);
+const DIFF={'쉬움':{hp:.6,sp:.8,rate:.75,coin:1},'보통':{hp:1,sp:1,rate:1,coin:1.3},'어려움':{hp:1.5,sp:1.2,rate:1.3,coin:1.8}};
+let G=null,last=0,keys={},tgt=null;
+const stars=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),s:Math.random()*1.6+.4}));
+function startGame(){
+ const c=C[S.sel-1],hp=hpOf(c);
+ G={c,D:DIFF[S.diff]||DIFF['보통'],run:true,p:{x:W/2,y:H-70,hp,max:hp,fire:0,cd:3,tri:0,inv:0,shield:0,hurt:0},
+  b:[],e:[],eb:[],co:[],fx:[],t:0,wave:1,wt:0,spawn:0,boss:null,earned:0,kills:0,freeze:0};
+ tgt=null;ov.hidden=true;say('');last=performance.now();requestAnimationFrame(loop);
+}
+function pauseGame(){if(!G||!G.run)return;G.run=false;G.paused=true;ov.hidden=false;ov.innerHTML=`<div><h2>⏸️ 멈춤</h2><div class="row"><button class="btn" id="resume">▶ 계속하기</button></div></div>`}
+function resumeGame(){if(!G)return;G.run=true;G.paused=false;ov.hidden=true;last=performance.now();requestAnimationFrame(loop)}
+$('pause').addEventListener('click',()=>{if(G&&G.run)pauseGame();else if(G&&G.paused)resumeGame()});
+const dmg=()=>1+G.c.atk*.6;
+function special(){
+ if(!G||!G.run||G.p.cd>0)return;const p=G.p,k=G.c.el.k,d=dmg();G.p.cd=12;
+ G.fx.push({t:.6,col:G.c.el.c,kind:'flash'});
+ if(k==='불')G.e.forEach(e=>e.hp-=d*7);
+ if(k==='물')G.e.forEach(e=>{e.hp-=d*2;if(!e.boss)e.y-=170});
+ if(k==='번개')G.e.slice().sort(()=>Math.random()-.5).slice(0,6).forEach(e=>{e.hp-=d*9;G.fx.push({t:.4,kind:'bolt',x:e.x,y:e.y})});
+ if(k==='얼음')G.freeze=4;
+ if(k==='바람'){G.e.forEach(e=>{if(!e.boss)e.y-=120});p.tri=5}
+ if(k==='땅')p.shield=6;
+ if(k==='빛')p.hp=Math.min(p.max,p.hp+p.max/2);
+ if(k==='어둠')p.inv=5;
+ if(k==='풀')p.tri=7;
+ if(k==='독')G.e.forEach(e=>e.pz=5);
+}
+spB.addEventListener('click',special);
+addEventListener('keydown',e=>{if(tab!=='game')return;keys[e.key]=true;if(e.key===' '){e.preventDefault();special()}if(e.key==='Escape')pauseGame()});
+addEventListener('keyup',e=>{keys[e.key]=false});
+const ptr=e=>{const r=cv.getBoundingClientRect();tgt={x:e.clientX-r.left,y:Math.max(H*.45,e.clientY-r.top-40)}};
+cv.addEventListener('pointerdown',e=>{ptr(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')ptr(e)});
+
+function hurt(n){const p=G.p;if(p.shield>0||p.inv>0||p.hurt>0)return;p.hp-=n;p.hurt=.5}
+function addCoin(x,y,v){G.co.push({x,y,v,vy:60+Math.random()*40})}
+function loop(now){
+ if(!G||!G.run)return;
+ const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);render();
+ if(G.run)requestAnimationFrame(loop);
+}
+function step(dt){
+ const p=G.p,D=G.D;G.t+=dt;G.wt+=dt;
+ for(const k of ['cd','tri','inv','shield','hurt'])p[k]=Math.max(0,p[k]-dt);G.freeze=Math.max(0,G.freeze-dt);
+ // 이동
+ const sp=420;let vx=0,vy=0;
+ if(keys.ArrowLeft)vx-=1;if(keys.ArrowRight)vx+=1;if(keys.ArrowUp)vy-=1;if(keys.ArrowDown)vy+=1;
+ if(vx||vy){tgt=null;p.x+=vx*sp*dt;p.y+=vy*sp*dt}
+ else if(tgt){p.x+=(tgt.x-p.x)*Math.min(1,dt*12);p.y+=(tgt.y-p.y)*Math.min(1,dt*12)}
+ p.x=Math.max(22,Math.min(W-22,p.x));p.y=Math.max(H*.45,Math.min(H-26,p.y));
+ // 발사
+ p.fire-=dt;if(p.fire<=0){p.fire=Math.max(.13,.45-G.c.atk*.03);
+  const a=p.tri>0?[-.25,0,.25]:[0];a.forEach(ang=>G.b.push({x:p.x,y:p.y-24,vx:Math.sin(ang)*520,vy:-Math.cos(ang)*520}))}
+ // 적 생성
+ G.spawn-=dt;
+ if(!G.boss&&G.wt>=25){const hp=(60+G.wave*35)*D.hp;G.boss={x:W/2,y:-60,r:42,hp,max:hp,boss:true,icon:'👹',vx:90,shot:1.5,pz:0};G.e.push(G.boss);say(`👹 보스 등장! (웨이브 ${G.wave})`)}
+ if(G.spawn<=0&&G.freeze<=0){G.spawn=Math.max(.3,1.1-G.wave*.08)/D.rate*(G.boss?1.6:1);
+  const c=R(C),hp=(2+G.wave*1.6+c.def*.4)*D.hp;
+  G.e.push({x:30+Math.random()*(W-60),y:-30,r:20,hp,max:hp,icon:c.icon,el:c.el.e,vy:(45+G.wave*7+Math.random()*35)*D.sp*(H/600),wob:Math.random()*6,pz:0,rich:c.rare==='전설'||c.rare==='희귀'})}
+ // 적 이동
+ for(const e of G.e){
+  if(e.pz>0){e.pz-=dt;e.hp-=dmg()*1.6*dt}
+  if(G.freeze>0)continue;
+  if(e.boss){if(e.y<90)e.y+=60*dt;e.x+=e.vx*dt;if(e.x<50||e.x>W-50)e.vx*=-1;e.shot-=dt;
+   if(e.shot<=0){e.shot=Math.max(.6,1.5-G.wave*.1);for(const a of [-.35,0,.35])G.eb.push({x:e.x,y:e.y+30,vx:Math.sin(a)*170*D.sp,vy:Math.cos(a)*190*D.sp})}}
+  else{e.y+=e.vy*dt;e.x+=Math.sin(G.t*2+e.wob)*30*dt;
+   if(e.y>H+25){e.dead=true;hurt(3)}
+   if(Math.hypot(e.x-p.x,e.y-p.y)<e.r+18&&p.inv<=0){e.dead=true;hurt(5);G.fx.push({t:.3,kind:'pop',x:e.x,y:e.y})}}
+ }
+ // 총알
+ for(const b of G.b){b.x+=b.vx*dt;b.y+=b.vy*dt;
+  for(const e of G.e)if(!e.dead&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+5){e.hp-=dmg();b.dead=true;e.hit=.1;break}
+  if(b.y<-10||b.x<-10||b.x>W+10)b.dead=true}
+ for(const b of G.eb){if(G.freeze<=0){b.x+=b.vx*dt;b.y+=b.vy*dt}if(Math.hypot(b.x-p.x,b.y-p.y)<16){b.dead=true;hurt(4)}if(b.y>H+10)b.dead=true}
+ // 처치
+ for(const e of G.e){if(e.hit)e.hit=Math.max(0,e.hit-dt);if(!e.dead&&e.hp<=0){e.dead=true;G.kills++;G.fx.push({t:.35,kind:'pop',x:e.x,y:e.y});
+  if(e.boss){const v=Math.round((15+G.wave*6)*D.coin);for(let i=0;i<10;i++)addCoin(e.x+(Math.random()-.5)*120,e.y+(Math.random()-.5)*40,Math.ceil(v/10));
+   G.boss=null;G.wave++;G.wt=0;G.eb=[];p.hp=Math.min(p.max,p.hp+p.max*.25);say(`🏆 보스 처치! 웨이브 ${G.wave} 시작!`)}
+  else if(Math.random()<.65||e.rich)addCoin(e.x,e.y,Math.max(1,Math.round((e.rich?3:1)*D.coin)))}}
+ // 코인
+ for(const o of G.co){const d=Math.hypot(o.x-p.x,o.y-p.y);
+  if(p.inv>0&&d<220){o.x+=(p.x-o.x)*dt*6;o.y+=(p.y-o.y)*dt*6}else o.y+=o.vy*dt;
+  if(d<34){o.dead=true;G.earned+=o.v;S.coin+=o.v;showCoin()}if(o.y>H+20)o.dead=true}
+ for(const f of G.fx)f.t-=dt;
+ G.b=G.b.filter(x=>!x.dead);G.eb=G.eb.filter(x=>!x.dead);G.e=G.e.filter(x=>!x.dead);G.co=G.co.filter(x=>!x.dead);G.fx=G.fx.filter(x=>x.t>0);
+ spB.disabled=p.cd>0;spB.textContent=p.cd>0?`✨ 필살기 ${Math.ceil(p.cd)}초`:`✨ 필살기! ${G.c.el.e}`;
+ if(p.hp<=0)over();
+}
+function over(){
+ G.run=false;const w=G.wave;if(w>S.best)S.best=w;save();spB.disabled=true;
+ ov.hidden=false;ov.innerHTML=`<div><h2>게임 끝! 😵</h2><p>웨이브 <b>${w}</b> · 물리친 적 <b>${G.kills}</b>마리</p><p style="font-size:24px">🪙 ${G.earned} 코인 획득!</p><p class="help">최고 기록: ${S.best}웨이브</p>
+ <div class="row"><button class="btn" id="again">🔁 다시 하기</button><button class="btn gold" id="toShop">🏪 상점 가기</button></div></div>`;
+ say(G.earned>=15?'코인 많이 모았다! 상점에서 새 몬스터 사 보자 🛒':'좋아, 한 번 더 해 보자 💪');
+}
+function emo(t,x,y,s){ctx.font=`${s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y)}
+function render(){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a1f6b');g.addColorStop(1,'#0c0826');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ const tt=G?G.t:0;ctx.fillStyle='#fff';for(const s of stars){ctx.globalAlpha=.5;ctx.fillRect(s.x*W,(s.y*H+tt*20*s.s)%H,s.s,s.s)}ctx.globalAlpha=1;
+ if(!G)return;const p=G.p;
+ if(G.freeze>0){ctx.fillStyle='rgba(140,220,255,.15)';ctx.fillRect(0,0,W,H)}
+ for(const o of G.co)emo('🪙',o.x,o.y,22);
+ for(const e of G.e){ctx.globalAlpha=e.hit?.5:1;emo(e.icon,e.x,e.y,e.boss?78:34);ctx.globalAlpha=1;
+  if(e.el)emo(e.el,e.x+16,e.y-16,13);if(e.pz>0)emo('☠️',e.x-16,e.y-16,13);
+  const bw=e.boss?90:32;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(e.x-bw/2,e.y+(e.boss?46:22),bw,5);ctx.fillStyle='#ff4d6d';ctx.fillRect(e.x-bw/2,e.y+(e.boss?46:22),bw*Math.max(0,e.hp/e.max),5)}
+ ctx.fillStyle=G.c.el.c;for(const b of G.b){ctx.beginPath();ctx.arc(b.x,b.y,5,0,7);ctx.fill()}
+ ctx.fillStyle='#ff4d6d';for(const b of G.eb){ctx.beginPath();ctx.arc(b.x,b.y,7,0,7);ctx.fill()}
+ ctx.globalAlpha=p.inv>0?.4:(p.hurt>0&&Math.floor(G.t*20)%2?.3:1);emo(G.c.icon,p.x,p.y,40);ctx.globalAlpha=1;
+ if(p.shield>0){ctx.strokeStyle='#e0b07a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,30,0,7);ctx.stroke()}
+ for(const f of G.fx){if(f.kind==='flash'){ctx.globalAlpha=f.t*.5;ctx.fillStyle=f.col;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
+  if(f.kind==='bolt'){ctx.strokeStyle='#fff36b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(f.x,0);ctx.lineTo(f.x+12,f.y*.5);ctx.lineTo(f.x-8,f.y*.7);ctx.lineTo(f.x,f.y);ctx.stroke()}
+  if(f.kind==='pop')emo('💥',f.x,f.y,30+(.35-f.t)*60)}
+ // HUD
+ ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(10,10,W-20,40);
+ ctx.fillStyle='#fff';ctx.font='17px Jua,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+ ctx.fillText(`❤️ ${Math.ceil(Math.max(0,p.hp))}`,18,30);
+ ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(70,24,Math.max(40,W*.3),12);ctx.fillStyle=p.hp/p.max<.3?'#ff4d6d':'#3ddc97';ctx.fillRect(70,24,Math.max(40,W*.3)*Math.max(0,p.hp/p.max),12);
+ ctx.fillStyle='#fff';ctx.textAlign='right';ctx.fillText(`🌊 ${G.wave}  🪙 +${G.earned}`,W-18,30);
+ if(!G.boss){ctx.fillStyle='rgba(255,255,255,.7)';ctx.font='13px Jua,sans-serif';ctx.textAlign='center';ctx.fillText(`보스까지 ${Math.max(0,Math.ceil(25-G.wt))}초`,W/2,62)}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
+draw();
+}
+</script>
+</body></html>
