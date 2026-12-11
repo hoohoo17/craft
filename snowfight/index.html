@@ -106,10 +106,10 @@ const UP=[
 
 // ---------- 적 ----------
 const ET={
- snowman:{r:16,hp:3,spd:48,xp:1,dmg:1},
- penguin:{r:12,hp:1,spd:100,xp:1,dmg:1},
- yeti:{r:22,hp:10,spd:36,xp:3,dmg:1},
- boss:{r:46,hp:90,spd:30,xp:25,dmg:2,boss:true},
+ snowman:{r:16,hp:3,spd:40,xp:1,dmg:1},
+ penguin:{r:12,hp:1,spd:80,xp:1,dmg:1},
+ yeti:{r:22,hp:8,spd:32,xp:3,dmg:1},
+ boss:{r:46,hp:70,spd:30,xp:25,dmg:2,boss:true},
 };
 
 let state='menu',P,enemies,balls,shards,gems,parts,floats,flakes=[];
@@ -120,7 +120,7 @@ for(let i=0;i<90;i++)flakes.push({x:Math.random(),y:Math.random(),s:rnd(1,3),v:r
 const dots=[];for(let i=0;i<60;i++)dots.push({x:Math.random(),y:Math.random(),r:rnd(6,22)});
 
 function newGame(){
-  P={x:W/2,y:H/2,r:14,hp:5,maxHp:5,speed:175,rate:0.55,cd:0,dmg:1,multi:1,pierce:0,bsize:1,magnet:70,orbit:0,orbA:0,inv:0,lvl:1,xp:0,need:6,face:1,picks:{}};
+  P={x:W/2,y:H/2,r:14,hp:7,maxHp:7,speed:190,rate:0.45,cd:0,dmg:1,multi:1,pierce:0,bsize:1,magnet:70,orbit:0,orbA:0,inv:0,lvl:1,xp:0,need:4,face:1,picks:{}};
   enemies=[];balls=[];shards=[];gems=[];parts=[];floats=[];
   time=0;wave=1;waveTime=0;spawnAcc=0;kills=0;shake=0;
   announce('WAVE 1');
@@ -136,7 +136,7 @@ function spawn(type){
   const t=ET[type],m=50,s=Math.random()*4|0;let x,y;
   if(s===0){x=Math.random()*W;y=-m}else if(s===1){x=W+m;y=Math.random()*H}
   else if(s===2){x=Math.random()*W;y=H+m}else{x=-m;y=Math.random()*H}
-  const hp=t.boss?Math.ceil(t.hp*Math.pow(wave/5,1.5)):Math.ceil(t.hp*(1+(wave-1)*0.18));
+  const hp=t.boss?Math.ceil(t.hp*Math.pow(wave/5,1.5)):Math.ceil(t.hp*(1+(wave-1)*0.12));
   enemies.push({type,x,y,r:t.r,hp,maxHp:hp,spd:t.spd*(1+Math.min(wave,15)*0.02),xp:t.xp,dmg:t.dmg,boss:!!t.boss,flash:0,atk:2,wob:Math.random()*6,orbHit:0,kx:0,ky:0});
 }
 function nearest(){
@@ -159,11 +159,11 @@ function hurt(e,dmg,vx,vy){
     burst(e.x,e.y,e.boss?50:12,'#eaf6ff',e.boss?320:180);
     for(let i=0;i<e.xp;i++)gems.push({x:e.x+rnd(-10,10)*(e.boss?3:1),y:e.y+rnd(-10,10)*(e.boss?3:1),heal:false});
     if(e.boss){shake=.6;gems.push({x:e.x,y:e.y,heal:true});announce('보스 격파!')}
-    else if(Math.random()<.015)gems.push({x:e.x,y:e.y,heal:true});
+    else if(Math.random()<.04)gems.push({x:e.x,y:e.y,heal:true});
   }
 }
 function hitPlayer(d){
-  P.hp-=d;P.inv=1.1;shake=.3;
+  P.hp-=d;P.inv=1.6;shake=.3;
   beep(160,.25,'sawtooth',.07,-90);
   burst(P.x,P.y,14,'#ff7b7b',200);
   if(P.hp<=0)gameOver();
@@ -171,7 +171,7 @@ function hitPlayer(d){
 
 // ---------- 레벨업 ----------
 function levelUp(){
-  P.xp-=P.need;P.lvl++;P.need=Math.floor(6+P.lvl*4.5);
+  P.xp-=P.need;P.lvl++;P.need=Math.floor(4+P.lvl*3.5);
   beep(660,.1,'triangle',.06);setTimeout(()=>beep(880,.15,'triangle',.06),90);
   const avail=UP.filter(u=>(P.picks[u.id]||0)<u.max);
   if(!avail.length){P.hp=P.maxHp;return}
@@ -211,7 +211,7 @@ function update(dt){
     if(wave%5===0){spawn('boss');announce('⚠ 얼음 골렘 등장!');beep(110,.7,'sawtooth',.08,-50)}
     else{announce('WAVE '+wave);beep(440,.15,'triangle',.05,220)}
   }
-  spawnAcc+=dt*(0.9+wave*0.45);
+  spawnAcc+=dt*(0.6+wave*0.3);
   while(spawnAcc>=1){spawnAcc-=1;if(enemies.length<150)spawn(pickType())}
 
   // 이동
@@ -268,13 +268,13 @@ function update(dt){
     if(e.boss){
       e.atk-=dt;
       if(e.atk<=0){
-        e.atk=Math.max(1.4,2.6-wave*0.05);
-        const n=10+Math.floor(wave/5)*2;
-        for(let i=0;i<n;i++){const aa=i*6.283/n+time;shards.push({x:e.x,y:e.y,vx:Math.cos(aa)*165,vy:Math.sin(aa)*165,life:4,a:aa})}
+        e.atk=Math.max(2,3.2-wave*0.05);
+        const n=8+Math.floor(wave/5)*2;
+        for(let i=0;i<n;i++){const aa=i*6.283/n+time;shards.push({x:e.x,y:e.y,vx:Math.cos(aa)*130,vy:Math.sin(aa)*130,life:4,a:aa})}
         beep(300,.2,'sawtooth',.04,-150);
       }
     }
-    if(P.inv<=0&&d2(e,P)<(e.r+P.r-3)**2){
+    if(P.inv<=0&&d2(e,P)<(e.r+P.r-6)**2){
       hitPlayer(e.dmg);
       if(!e.boss){e.kx=-Math.cos(a)*320;e.ky=-Math.sin(a)*320}
       if(state!=='play')return;
