@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>생각 꼬리 자르기</title>
+<meta name="claude:search" content="꼬리에 꼬리를 무는 걱정 생각들이 뱀처럼 길어지는 화면에서, 생각 방울을 눌러 꼬리를 잘라 생각 주차장으로 보내는 아이용 캐주얼 게임. 생각을 30개 주차하면 잠들 수 있고, 꼬리가 너무 길어지면 머리가 아파진다. 밤하늘 배경의 스네이크형 탭 게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1b1442;--ink:#fff7e6;--moon:#ffe9a8;--pink:#ff7aa8;--mint:#7fe3c4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Jua,system-ui,sans-serif;overflow-x:clip;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:12px 16px;max-width:1000px;margin:auto}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:400;color:var(--moon)}
+.meter{flex:1 1 220px;display:flex;align-items:center;gap:10px}
+.bar{flex:1;height:18px;border-radius:9px;background:#ffffff22;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--mint);border-radius:9px;transition:width .3s}
+#wrap{position:relative;max-width:1000px;margin:0 auto;padding:0 16px}
+canvas{display:block;width:100%;height:min(62vh,560px);border-radius:20px;background:radial-gradient(circle at 85% 12%,#3a2f7a 0,#241a5a 30%,#160f38 100%);touch-action:none}
+.over{position:absolute;inset:0 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;border-radius:20px;background:#140d34e6}
+.over[hidden]{display:none}
+.over h2{margin:0;font-size:44px;font-weight:400;line-height:1.05;color:var(--moon)}
+.over p{margin:0;max-width:30em}
+.big{min-height:52px;padding:10px 28px;border:0;border-radius:26px;background:var(--pink);color:#2a0d1c;font-size:22px}
+.big:focus-visible{outline:3px solid var(--moon);outline-offset:3px}
+#lot{max-width:1000px;margin:12px auto 24px;padding:0 16px}
+#lot h3{margin:0 0 6px;font-weight:400;font-size:20px;color:var(--moon)}
+#cars{display:flex;flex-wrap:wrap;gap:6px;min-height:40px;padding:10px;border:2px dashed #ffffff44;border-radius:14px}
+#cars span{padding:3px 10px;border-radius:12px;background:#ffffff1c;font-size:14px}
+</style>
+<header>
+<h1>생각 꼬리 자르기</h1>
+<div class="meter">졸음 <div class="bar"><i id="sleep"></i></div> <span id="cnt">0 / 30</span></div>
+</header>
+<div id="wrap">
+<canvas id="c"></canvas>
+<div class="over" id="start">
+<h2>생각 꼬리 자르기</h2>
+<p>걱정 생각이 꼬리에 꼬리를 물고 길어져요!<br>생각 방울을 눌러서 꼬리를 싹둑 잘라 주세요.<br>자른 생각은 아래 <b>생각 주차장</b>으로 가요.</p>
+<p>생각 30개를 주차하면 쿨쿨 잘 수 있어요.<br>꼬리가 14개가 되면 머리가 아파요!</p>
+<button class="big" id="go">시작!</button>
+</div>
+<div class="over" id="end" hidden>
+<h2 id="endT"></h2>
+<p id="endP"></p>
+<button class="big" id="again">다시 하기</button>
+</div>
+</div>
+<section id="lot">
+<h3>생각 주차장</h3>
+<div id="cars"></div>
+</section>
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const words=['수학 숙제','영어 숙제','독서록','월요일!','짐 싸기','빽다방','늦었어','못 자겠다','숙제 많아','언제 하지','내일?','지금 할까','아니야','시간 없어'];
+const cols=['#ff9fbf','#ffd27a','#9fd8ff','#c6a8ff','#8fe8c8','#ffb38a'];
+const GOAL=30,MAX=14,R=32;
+let W,H,dpr,head,trail,segs,fly,parked,spawnT,running=false,last=0,stars=[];
+function size(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:40},()=>[Math.random()*W,Math.random()*H,Math.random()*1.6+.4])}
+const ro=new ResizeObserver(size);ro.observe(cv);
+function word(){return{t:words[Math.random()*words.length|0],c:cols[Math.random()*cols.length|0]}}
+function reset(){size();head={x:W/2,y:H/2,a:Math.random()*6.28,turn:0};trail=[];segs=[word(),word(),word(),word()];fly=[];parked=0;spawnT=0;document.getElementById('cars').innerHTML='';ui()}
+function level(){return Math.floor(parked/6)}
+function speed(){return 1.5+level()*.25}
+function gap(){return Math.ceil((R*2+4)/speed())}
+function ui(){document.getElementById('sleep').style.width=Math.min(100,parked/GOAL*100)+'%';document.getElementById('cnt').textContent=Math.min(parked,GOAL)+' / '+GOAL}
+function step(dt){
+ head.turn+=(Math.random()-.5)*.02;head.turn*=.97;head.a+=head.turn;
+ const m=60;
+ const tx=W/2-head.x,ty=H/2-head.y;
+ if(head.x<m||head.x>W-m||head.y<m||head.y>H-m){const want=Math.atan2(ty,tx);let d=want-head.a;d=Math.atan2(Math.sin(d),Math.cos(d));head.a+=d*.08}
+ const s=speed();head.x+=Math.cos(head.a)*s;head.y+=Math.sin(head.a)*s;
+ trail.unshift({x:head.x,y:head.y});
+ const need=(segs.length+2)*gap();if(trail.length>need)trail.length=need;
+ spawnT+=dt;const every=Math.max(700,2200-level()*260);
+ if(spawnT>every){spawnT=0;segs.push(word())}
+ for(const f of fly){f.k+=dt/600}
+ fly=fly.filter(f=>f.k<1);
+ if(segs.length>=MAX)finish(false);
+}
+function pos(i){const t=trail[Math.min(trail.length-1,(i+1)*gap())];return t||{x:head.x,y:head.y}}
+function bubble(p,s,r){x.beginPath();x.arc(p.x,p.y,r,0,7);x.fillStyle=s.c;x.fill();x.lineWidth=3;x.strokeStyle='#ffffff88';x.stroke();x.fillStyle='#2a1a3a';x.font='15px Jua, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(s.t,p.x,p.y+1)}
+function draw(){
+ x.clearRect(0,0,W,H);
+ for(const s of stars){x.fillStyle='#ffffff88';x.fillRect(s[0],s[1],s[2],s[2])}
+ x.font='44px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🌙',W-50,46);
+ for(let i=segs.length-1;i>=0;i--){const p=pos(i),q=i?pos(i-1):head;x.strokeStyle='#ffffff30';x.lineWidth=8;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(q.x,q.y);x.stroke()}
+ for(let i=segs.length-1;i>=0;i--)bubble(pos(i),segs[i],R);
+ const n=segs.length,face=n<7?'🙂':n<10?'😟':n<12?'😣':'😵';
+ x.beginPath();x.arc(head.x,head.y,R+8,0,7);x.fillStyle='#ffe9a8';x.fill();
+ x.font='40px serif';x.fillText(face,head.x,head.y+2);
+ if(n>=10){x.fillStyle='#ff7aa8';x.font='18px Jua, sans-serif';x.fillText('머리 아파…',head.x,head.y-R-22)}
+ for(const f of fly){const e=f.k*f.k,p={x:f.x+(W/2-f.x)*e,y:f.y+(H+40-f.y)*e};bubble(p,f.s,R*(1-f.k*.6))}
+}
+function loop(t){if(!running)return;const dt=Math.min(50,t-last||16);last=t;step(dt);draw();if(running)requestAnimationFrame(loop)}
+cv.addEventListener('pointerdown',e=>{
+ if(!running)return;const b=cv.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;
+ let hit=-1,best=(R+10)**2;
+ segs.forEach((s,i)=>{const p=pos(i),d=(p.x-px)**2+(p.y-py)**2;if(d<best){best=d;hit=i}});
+ if(hit<0)return;
+ const cut=segs.splice(hit);
+ const cars=document.getElementById('cars');
+ cut.forEach((s,j)=>{const p=pos(hit+j);fly.push({x:p.x,y:p.y,s,k:-j*.08});const c=document.createElement('span');c.textContent=s.t;cars.prepend(c)});
+ parked+=cut.length;ui();
+ if(parked>=GOAL)finish(true);
+});
+function finish(win){running=false;draw();
+ document.getElementById('endT').textContent=win?'쿨쿨~ 잘 자!':'머리가 아파요!';
+ document.getElementById('endP').textContent=win?'생각을 '+parked+'개나 주차장에 세웠어요. 이제 머리가 가벼워졌으니 푹 자고, 내일 아침에 하나씩 꺼내요.':'생각 꼬리가 너무 길어졌어요. 생각은 꼬리가 짧을 때 잘라야 쉬워요. 다시 해 볼까요?';
+ document.getElementById('end').hidden=false}
+function go(){document.getElementById('start').hidden=true;document.getElementById('end').hidden=true;reset();running=true;last=0;requestAnimationFrame(loop)}
+document.getElementById('go').addEventListener('click',go);
+document.getElementById('again').addEventListener('click',go);
+size();
+}
+</script>
+</body>
+</html>
