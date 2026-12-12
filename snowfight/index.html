@@ -39,7 +39,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #3b8fc0}
   <p>5웨이브마다 <b>얼음 골렘</b> 보스 등장!</p>
   <p style="opacity:.7;margin-top:10px">이동: 화면을 누르고 드래그 / 방향키·WASD</p>
   <p id="bestTxt" class="stat"></p>
-  <button id="bStart">시작하기</button>
+  <div><button id="bEasy">😊 쉬움</button><button id="bStart" style="background:#ffd1a3;box-shadow:0 5px 0 #d9925a">🔥 보통</button></div>
 </div>
 
 <div id="lvup" class="ov hide">
@@ -58,7 +58,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #3b8fc0}
   <p class="big" id="oScore"></p>
   <p class="stat" id="oInfo"></p>
   <p class="stat" id="oBest"></p>
-  <button id="bAgain">다시 하기</button>
+  <button id="bAgain">다시 하기</button><button id="bMenu" style="background:#e6eef7;box-shadow:0 5px 0 #9bb">난이도 바꾸기</button>
 </div>
 
 <script>
@@ -87,9 +87,13 @@ function beep(f,d,type,v,slide){
 }
 
 // ---------- 기록 ----------
-function loadBest(){try{return +localStorage.getItem('snowfight_best')||0}catch(e){return 0}}
-function saveBest(v){try{localStorage.setItem('snowfight_best',v)}catch(e){}}
-let best=loadBest();
+const DIFFS={
+ easy:{name:'쉬움',hp:10,spd:.72,spawn:.55,ehp:.7,shot:95,atk:1.2,regen:15,key:'snowfight_best_easy'},
+ normal:{name:'보통',hp:7,spd:1,spawn:1,ehp:1,shot:130,atk:0,regen:0,key:'snowfight_best'}};
+let DF=DIFFS.easy;
+function loadBest(){try{return +localStorage.getItem(DF.key)||0}catch(e){return 0}}
+function saveBest(v){try{localStorage.setItem(DF.key,v)}catch(e){}}
+let best=0;
 
 // ---------- 능력 ----------
 const UP=[
@@ -120,7 +124,7 @@ for(let i=0;i<90;i++)flakes.push({x:Math.random(),y:Math.random(),s:rnd(1,3),v:r
 const dots=[];for(let i=0;i<60;i++)dots.push({x:Math.random(),y:Math.random(),r:rnd(6,22)});
 
 function newGame(){
-  P={x:W/2,y:H/2,r:14,hp:7,maxHp:7,speed:190,rate:0.45,cd:0,dmg:1,multi:1,pierce:0,bsize:1,magnet:70,orbit:0,orbA:0,inv:0,lvl:1,xp:0,need:4,face:1,picks:{}};
+  P={x:W/2,y:H/2,r:14,hp:DF.hp,maxHp:DF.hp,regen:0,speed:190,rate:0.45,cd:0,dmg:1,multi:1,pierce:0,bsize:1,magnet:70,orbit:0,orbA:0,inv:0,lvl:1,xp:0,need:4,face:1,picks:{}};
   enemies=[];balls=[];shards=[];gems=[];parts=[];floats=[];
   time=0;wave=1;waveTime=0;spawnAcc=0;kills=0;shake=0;
   announce('WAVE 1');
@@ -136,8 +140,8 @@ function spawn(type){
   const t=ET[type],m=50,s=Math.random()*4|0;let x,y;
   if(s===0){x=Math.random()*W;y=-m}else if(s===1){x=W+m;y=Math.random()*H}
   else if(s===2){x=Math.random()*W;y=H+m}else{x=-m;y=Math.random()*H}
-  const hp=t.boss?Math.ceil(t.hp*Math.pow(wave/5,1.5)):Math.ceil(t.hp*(1+(wave-1)*0.12));
-  enemies.push({type,x,y,r:t.r,hp,maxHp:hp,spd:t.spd*(1+Math.min(wave,15)*0.02),xp:t.xp,dmg:t.dmg,boss:!!t.boss,flash:0,atk:2,wob:Math.random()*6,orbHit:0,kx:0,ky:0});
+  const hp=Math.max(1,Math.round((t.boss?t.hp*Math.pow(wave/5,1.5):t.hp*(1+(wave-1)*0.12))*DF.ehp));
+  enemies.push({type,x,y,r:t.r,hp,maxHp:hp,spd:t.spd*DF.spd*(1+Math.min(wave,15)*0.02),xp:t.xp,dmg:t.dmg,boss:!!t.boss,flash:0,atk:2,wob:Math.random()*6,orbHit:0,kx:0,ky:0});
 }
 function nearest(){
   let b=null,bd=1e18;
@@ -211,7 +215,7 @@ function update(dt){
     if(wave%5===0){spawn('boss');announce('⚠ 얼음 골렘 등장!');beep(110,.7,'sawtooth',.08,-50)}
     else{announce('WAVE '+wave);beep(440,.15,'triangle',.05,220)}
   }
-  spawnAcc+=dt*(0.6+wave*0.3);
+  spawnAcc+=dt*(0.6+wave*0.3)*DF.spawn;
   while(spawnAcc>=1){spawnAcc-=1;if(enemies.length<150)spawn(pickType())}
 
   // 이동
@@ -223,6 +227,7 @@ function update(dt){
   P.x=clamp(P.x+dx*P.speed*dt,P.r,W-P.r);P.y=clamp(P.y+dy*P.speed*dt,P.r+10,H-P.r);
   if(Math.abs(dx)>.1)P.face=Math.sign(dx);
   P.inv=Math.max(0,P.inv-dt);
+  if(DF.regen&&P.hp<P.maxHp){P.regen+=dt;if(P.regen>=DF.regen){P.regen=0;P.hp++;floats.push({x:P.x,y:P.y-20,txt:'+♥',life:.9,col:'#ff5b7f'})}}
 
   // 던지기
   P.cd-=dt;
@@ -268,9 +273,9 @@ function update(dt){
     if(e.boss){
       e.atk-=dt;
       if(e.atk<=0){
-        e.atk=Math.max(2,3.2-wave*0.05);
+        e.atk=Math.max(2,3.2-wave*0.05)+DF.atk;
         const n=8+Math.floor(wave/5)*2;
-        for(let i=0;i<n;i++){const aa=i*6.283/n+time;shards.push({x:e.x,y:e.y,vx:Math.cos(aa)*130,vy:Math.sin(aa)*130,life:4,a:aa})}
+        for(let i=0;i<n;i++){const aa=i*6.283/n+time;shards.push({x:e.x,y:e.y,vx:Math.cos(aa)*DF.shot,vy:Math.sin(aa)*DF.shot,life:4,a:aa})}
         beep(300,.2,'sawtooth',.04,-150);
       }
     }
@@ -448,7 +453,8 @@ function draw(dt){
 
 // ---------- 흐름 ----------
 function show(id){['menu','lvup','pause','over'].forEach(k=>$(k).classList.toggle('hide',k!==id))}
-function start(){
+function start(d){
+  if(d){DF=DIFFS[d];best=loadBest()}
   newGame();state='play';show(null);$('tb').classList.remove('hide');last=performance.now();
   beep(523,.1,'triangle',.05);setTimeout(()=>beep(784,.15,'triangle',.05),100);
 }
@@ -458,15 +464,17 @@ function gameOver(){
   const mm=Math.floor(time/60),ss=String(Math.floor(time%60)).padStart(2,'0');
   $('oScore').textContent='점수 '+sc+(nb?'  🏆 신기록!':'');
   $('oInfo').textContent='WAVE '+wave+' · '+mm+':'+ss+' 버팀 · 처치 '+kills+' · Lv '+P.lvl;
-  $('oBest').textContent='최고 기록 '+best;
+  $('oBest').textContent=DF.name+' 최고 기록 '+best;
   setTimeout(()=>{show('over');$('tb').classList.add('hide')},700);
   beep(300,.6,'sawtooth',.06,-220);
 }
-function goMenu(){state='menu';P=null;show('menu');$('tb').classList.add('hide');$('bestTxt').textContent=best?'최고 기록 '+best:''}
-$('bStart').onclick=start;$('bAgain').onclick=start;
+function bestLine(){let t=[];for(const k in DIFFS){DF0=DIFFS[k];let v=0;try{v=+localStorage.getItem(DF0.key)||0}catch(e){}if(v)t.push(DF0.name+' '+v)}return t.length?'최고 기록 · '+t.join(' · '):''}
+let DF0;
+function goMenu(){state='menu';P=null;show('menu');$('tb').classList.add('hide');$('bestTxt').textContent=bestLine()}
+$('bEasy').onclick=()=>start('easy');$('bStart').onclick=()=>start('normal');$('bAgain').onclick=()=>start();$('bMenu').onclick=goMenu;
 $('bPause').onclick=togglePause;$('bResume').onclick=togglePause;$('bQuit').onclick=goMenu;
 $('bSound').onclick=()=>{soundOn=!soundOn;$('bSound').textContent=soundOn?'🔊':'🔇'};
-$('bestTxt').textContent=best?'최고 기록 '+best:'';
+$('bestTxt').textContent=bestLine();
 
 let last=performance.now();
 function loop(now){
