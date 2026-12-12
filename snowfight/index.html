@@ -9,7 +9,7 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1830;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100vw;height:100vh}
-.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,18,40,.8);color:#fff;text-align:center;padding:20px;box-sizing:border-box;z-index:5}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(8,18,40,.8);color:#fff;text-align:center;padding:20px;box-sizing:border-box;z-index:5}
 .hide{display:none!important}
 h1{font-size:clamp(34px,9vw,60px);margin:0 0 10px;letter-spacing:2px;text-shadow:0 4px 0 #2a6fa8}
 h2{font-size:clamp(26px,6vw,40px);margin:0 0 14px}
@@ -21,6 +21,13 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #3b8fc0}
 .card:active{transform:translateY(3px)}
 .card .ic{font-size:42px}.card b{display:block;font-size:18px;margin:6px 0}.card span{font-size:14px;opacity:.8}
 .card .lv{display:block;margin-top:8px;font-size:12px;color:#3b8fc0;font-weight:700}
+@media (max-width:640px),(max-height:520px){
+ h1{font-size:30px;margin-bottom:6px}h2{font-size:22px;margin-bottom:10px}
+ p{font-size:14px;margin:3px 0;line-height:1.4}button{font-size:17px;padding:10px 20px;margin:6px}
+ .cards{flex-direction:column;gap:8px;width:100%;max-width:380px}
+ .card{width:100%;display:grid;grid-template-columns:48px 1fr;column-gap:10px;text-align:left;padding:10px 12px;align-items:center}
+ .card .ic{font-size:32px;grid-row:1/4;text-align:center}.card b{margin:0;font-size:16px}.card span{font-size:13px}.card .lv{margin-top:2px}
+}
 #tb{position:fixed;top:12px;right:10px;display:flex;gap:8px;z-index:4}
 #tb button{font-size:20px;padding:6px 12px;margin:0;border-radius:10px;background:rgba(255,255,255,.85);box-shadow:0 3px 0 #8fb5d0}
 .stat{font-size:20px;margin:4px 0}
@@ -224,7 +231,7 @@ function update(dt){
   if(keys['arrowup']||keys['w'])dy-=1;if(keys['arrowdown']||keys['s'])dy+=1;
   let m=Math.hypot(dx,dy);if(m>0){dx/=m;dy/=m}
   if(joy.on){const jx=joy.x-joy.ox,jy=joy.y-joy.oy,jl=Math.hypot(jx,jy);if(jl>6){const k=Math.min(1,jl/50);dx=jx/jl*k;dy=jy/jl*k}}
-  P.x=clamp(P.x+dx*P.speed*dt,P.r,W-P.r);P.y=clamp(P.y+dy*P.speed*dt,P.r+10,H-P.r);
+  P.x=clamp(P.x+dx*P.speed*dt,P.r,W-P.r);P.y=clamp(P.y+dy*P.speed*dt,P.r+(isNarrow()?110:70),H-P.r-(enemies.some(e=>e.boss)?50:0));
   if(Math.abs(dx)>.1)P.face=Math.sign(dx);
   P.inv=Math.max(0,P.inv-dt);
   if(DF.regen&&P.hp<P.maxHp){P.regen+=dt;if(P.regen>=DF.regen){P.regen=0;P.hp++;floats.push({x:P.x,y:P.y-20,txt:'+♥',life:.9,col:'#ff5b7f'})}}
@@ -390,21 +397,23 @@ function heart(x,y,s,full){
   ctx.fillStyle=full?'#ff4d6d':'rgba(255,255,255,.55)';ctx.strokeStyle='#a3203a';ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(x,y+s*.35);ctx.bezierCurveTo(x-s*1.1,y-s*.4,x-s*.4,y-s*1.1,x,y-s*.45);ctx.bezierCurveTo(x+s*.4,y-s*1.1,x+s*1.1,y-s*.4,x,y+s*.35);ctx.fill();ctx.stroke();
 }
+function isNarrow(){return 12+(P?P.maxHp:10)*26>W/2-170}
 function drawHUD(){
   // 경험치 바
   ctx.fillStyle='rgba(20,50,90,.25)';ctx.fillRect(0,0,W,7);
   ctx.fillStyle='#ffd23f';ctx.fillRect(0,0,W*Math.min(1,P.xp/P.need),7);
-  for(let i=0;i<P.maxHp;i++)heart(22+i*26,30,11,i<P.hp);
-  ctx.textAlign='left';ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle='#1d4f78';
-  ctx.fillText('Lv '+P.lvl,12,62);
-  ctx.textAlign='center';ctx.font='bold 18px system-ui,sans-serif';
+  const narrow=isNarrow();
+  const hs=narrow?Math.min(9,(W-130)/P.maxHp/2.4):11,hg=hs*2.4;
+  for(let i=0;i<P.maxHp;i++)heart(12+hs+i*hg,28,hs,i<P.hp);
   const mm=Math.floor(time/60),ss=String(Math.floor(time%60)).padStart(2,'0');
-  ctx.fillText('WAVE '+wave+'  ·  '+mm+':'+ss,W/2,32);
+  const y1=narrow?72:32;
+  ctx.textAlign='center';ctx.fillStyle='#1d4f78';ctx.font='bold '+(narrow?16:18)+'px system-ui,sans-serif';
+  ctx.fillText('Lv '+P.lvl+'  ·  WAVE '+wave+'  ·  '+mm+':'+ss,W/2,y1);
   ctx.font='13px system-ui,sans-serif';ctx.fillStyle='rgba(29,79,120,.7)';
-  ctx.fillText('점수 '+score()+'  ·  처치 '+kills,W/2,52);
+  ctx.fillText('점수 '+score()+'  ·  처치 '+kills,W/2,y1+19);
   // 다음 웨이브 바
-  ctx.fillStyle='rgba(29,79,120,.15)';ctx.fillRect(W/2-60,58,120,4);
-  ctx.fillStyle='#5fb8f0';ctx.fillRect(W/2-60,58,120*waveTime/WAVE_LEN,4);
+  ctx.fillStyle='rgba(29,79,120,.15)';ctx.fillRect(W/2-60,y1+25,120,4);
+  ctx.fillStyle='#5fb8f0';ctx.fillRect(W/2-60,y1+25,120*waveTime/WAVE_LEN,4);
   // 보스 체력
   const b=enemies.find(e=>e.boss);
   if(b){
