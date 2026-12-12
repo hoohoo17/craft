@@ -231,7 +231,7 @@ function update(dt){
   if(keys['arrowup']||keys['w'])dy-=1;if(keys['arrowdown']||keys['s'])dy+=1;
   let m=Math.hypot(dx,dy);if(m>0){dx/=m;dy/=m}
   if(joy.on){const jx=joy.x-joy.ox,jy=joy.y-joy.oy,jl=Math.hypot(jx,jy);if(jl>6){const k=Math.min(1,jl/50);dx=jx/jl*k;dy=jy/jl*k}}
-  P.x=clamp(P.x+dx*P.speed*dt,P.r,W-P.r);P.y=clamp(P.y+dy*P.speed*dt,P.r+(isNarrow()?110:70),H-P.r-(enemies.some(e=>e.boss)?50:0));
+  P.x=clamp(P.x+dx*P.speed*dt,P.r,W-P.r);P.y=clamp(P.y+dy*P.speed*dt,P.r+10,H-P.r);
   if(Math.abs(dx)>.1)P.face=Math.sign(dx);
   P.inv=Math.max(0,P.inv-dt);
   if(DF.regen&&P.hp<P.maxHp){P.regen+=dt;if(P.regen>=DF.regen){P.regen=0;P.hp++;floats.push({x:P.x,y:P.y-20,txt:'+♥',life:.9,col:'#ff5b7f'})}}
